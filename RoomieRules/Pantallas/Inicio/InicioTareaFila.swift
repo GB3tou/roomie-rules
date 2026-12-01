@@ -5,14 +5,12 @@ struct InicioTareaFila: View {
     @EnvironmentObject private var store: HogarStore
 
     let tarea: Tarea
-    /// Se llama después de completarla (la pantalla muestra el aviso).
+    /// Se llama al tocar la casilla; la pantalla la completa y muestra el aviso.
     let alCompletar: () -> Void
 
     var body: some View {
         HStack(spacing: 14) {
-            Button {
-                completar()
-            } label: {
+            Button(action: alCompletar) {
                 CasillaCircular(estado: .pendiente)
             }
             .buttonStyle(.plain)
@@ -30,13 +28,6 @@ struct InicioTareaFila: View {
             Pildora(Formato.etiquetaVencimiento(de: tarea, hoy: store.ahora))
         }
         .tarjeta()
-    }
-
-    private func completar() {
-        withAnimation {
-            store.alternarCompletada(tarea)
-        }
-        alCompletar()
     }
 
     private var subtitulo: String {

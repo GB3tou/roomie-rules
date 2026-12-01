@@ -1,30 +1,36 @@
 import SwiftUI
 
-/// Hoja para elegir con qué roomie ver la app y para los atajos de demostración.
-struct InicioRoomiesView: View {
+/// Pantalla "Roomies" (se abre desde los avatares de Inicio): elegir con qué roomie ver la app
+/// y los atajos de demostración.
+struct RoomiesView: View {
     @EnvironmentObject private var store: HogarStore
-    @Environment(\.dismiss) private var dismiss
 
     @State private var confirmandoRestablecer = false
+    /// Texto del error si no se pudieron restablecer los datos de ejemplo.
+    @State private var error: String?
 
     var body: some View {
-        NavigationStack {
-            List {
-                seccionRoomies
-                seccionDemo
-            }
-            .listStyle(.insetGrouped)
-            .navigationTitle("Roomies")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Listo") {
-                        dismiss()
-                    }
-                }
-            }
+        List {
+            seccionRoomies
+            seccionDemo
         }
-        .presentationDetents([.medium, .large])
+        .listStyle(.insetGrouped)
+        .navigationTitle("Roomies")
+        .navigationBarTitleDisplayMode(.inline)
+        .alert("No se pudo restablecer", isPresented: hayError) {
+            Button("Entendido", role: .cancel) {}
+        } message: {
+            Text(error ?? "")
+        }
+    }
+
+    /// `true` mientras hay un error que mostrar; al cerrar la alerta se borra.
+    private var hayError: Binding<Bool> {
+        Binding(get: { error != nil }, set: { mostrar in
+            if !mostrar {
+                error = nil
+            }
+        })
     }
 
     private var seccionRoomies: some View {
@@ -76,7 +82,7 @@ struct InicioRoomiesView: View {
                                 isPresented: $confirmandoRestablecer,
                                 titleVisibility: .visible) {
                 Button("Restablecer", role: .destructive) {
-                    store.restablecerDatosDeEjemplo()
+                    restablecer()
                 }
                 Button("Cancelar", role: .cancel) {}
             } message: {
@@ -88,9 +94,19 @@ struct InicioRoomiesView: View {
             Text("Simular el cambio de semana rota las tareas como si ya fuera lunes.")
         }
     }
+
+    private func restablecer() {
+        do {
+            try store.restablecerDatosDeEjemplo()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
 }
 
 #Preview {
-    InicioRoomiesView()
-        .environmentObject(HogarStore.deEjemplo())
+    NavigationStack {
+        RoomiesView()
+    }
+    .environmentObject(HogarStore.deEjemplo())
 }

@@ -2,40 +2,34 @@ import SwiftUI
 
 /// Pantalla Inicio (dashboard): balance, tareas de la semana y lo que pasa en casa.
 struct InicioView: View {
-    @EnvironmentObject private var store: HogarStore
+    @StateObject private var viewModel: InicioViewModel
     @EnvironmentObject private var navegacion: Navegacion
 
-    @State private var aviso: String?
-    @State private var mostrandoRoomies = false
+    init(store: HogarStore) {
+        _viewModel = StateObject(wrappedValue: InicioViewModel(store: store))
+    }
 
     var body: some View {
         PantallaDesplazable {
             encabezado
-            InicioTarjetaBalance()
+            InicioTarjetaBalance(titular: viewModel.titularBalance,
+                                 detalle: viewModel.detalleBalance,
+                                 pagado: viewModel.pagadoEsteMes,
+                                 miParte: viewModel.miParteEsteMes)
             seccionTareas
             seccionActividad
         }
-        .aviso($aviso)
-        .sheet(isPresented: $mostrandoRoomies) {
-            InicioRoomiesView()
-                .environmentObject(store)
-        }
+        .sinBarraDeNavegacion()
+        .aviso($viewModel.aviso)
     }
 
-    private var subtitulo: String {
-        "\(store.nombreHogar) · \(store.usuarios.count) roomies"
-    }
-
-    private var tituloSaludo: String {
-        "Hola, \(store.usuarioActual.nombre)"
-    }
-
+    /// Saludo y, a la derecha, los avatares: llevan a la pantalla "Roomies".
     private var encabezado: some View {
-        EncabezadoPantalla(subtitulo: subtitulo, titulo: tituloSaludo) {
-            Button {
-                mostrandoRoomies = true
+        EncabezadoPantalla(subtitulo: viewModel.subtitulo, titulo: viewModel.saludo) {
+            NavigationLink {
+                RoomiesView()
             } label: {
-                GrupoAvataresView(usuarios: store.usuarios)
+                GrupoAvataresView(usuarios: viewModel.usuarios)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Roomies del depa")
@@ -57,7 +51,7 @@ struct InicioView: View {
 
     @ViewBuilder
     private var listaDeTareas: some View {
-        let pendientes = store.misTareasPendientes
+        let pendientes = viewModel.misTareasPendientes
         if pendientes.isEmpty {
             EstadoVacio(simbolo: "checkmark.circle", titulo: "¡Todo listo!",
                         mensaje: "No tienes tareas pendientes esta semana.")
@@ -65,7 +59,9 @@ struct InicioView: View {
         } else {
             ForEach(pendientes) { tarea in
                 InicioTareaFila(tarea: tarea) {
-                    aviso = "¡Tarea completada! 🎉"
+                    withAnimation {
+                        viewModel.completar(tarea)
+                    }
                 }
             }
         }
@@ -80,7 +76,7 @@ struct InicioView: View {
 
     @ViewBuilder
     private var listaDeActividad: some View {
-        let recientes = Array(store.actividadesRecientes.prefix(5))
+        let recientes = viewModel.actividadesRecientes
         if recientes.isEmpty {
             EstadoVacio(simbolo: "bubble.left.and.bubble.right", titulo: "Todo tranquilo",
                         mensaje: "Aquí verás lo que vaya pasando en el depa.")
@@ -100,7 +96,10 @@ struct InicioView: View {
 }
 
 #Preview {
-    InicioView()
-        .environmentObject(HogarStore.deEjemplo())
-        .environmentObject(Navegacion())
+    let store = HogarStore.deEjemplo()
+    return NavigationStack {
+        InicioView(store: store)
+    }
+    .environmentObject(store)
+    .environmentObject(Navegacion())
 }

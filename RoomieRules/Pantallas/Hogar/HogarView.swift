@@ -1,28 +1,30 @@
 import SwiftUI
 
 /// Pantalla Hogar: Modo Compras, lista del súper colaborativa y calendario del depa.
-/// El aviso (toast) vive aquí y las sub-vistas lo disparan con un cierre.
 struct HogarView: View {
-    @State private var aviso: String? = nil
+    @StateObject private var viewModel: HogarViewModel
+
+    init(store: HogarStore) {
+        _viewModel = StateObject(wrappedValue: HogarViewModel(store: store))
+    }
 
     var body: some View {
         PantallaDesplazable {
             EncabezadoPantalla(subtitulo: "Convivencia", titulo: "Hogar")
-            HogarModoComprasCard(mostrarAviso: mostrarAviso)
-            HogarListaSuperView()
+            HogarModoComprasCard(viewModel: viewModel)
+            HogarListaSuperView(viewModel: viewModel)
             HogarCalendarioCard()
         }
-        .aviso($aviso)
-    }
-
-    /// Muestra un mensaje breve abajo; el modificador `.aviso` lo borra solo.
-    private func mostrarAviso(_ texto: String) {
-        aviso = texto
+        .sinBarraDeNavegacion()
+        .aviso($viewModel.aviso)
     }
 }
 
 #Preview {
-    HogarView()
-        .environmentObject(HogarStore.deEjemplo())
-        .environmentObject(Navegacion())
+    let store = HogarStore.deEjemplo()
+    return NavigationStack {
+        HogarView(store: store)
+    }
+    .environmentObject(store)
+    .environmentObject(Navegacion())
 }

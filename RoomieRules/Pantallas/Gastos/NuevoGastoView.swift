@@ -1,29 +1,20 @@
 import SwiftUI
 
 /// Hoja "Nuevo gasto": monto, descripción, categoría, quién pagó y entre quiénes se divide.
-/// Al guardar llama a `HogarStore.agregarGasto`; las deudas se recalculan solas en el store.
+/// Lo que se teclea y la validación viven en `NuevoGastoViewModel`.
 struct NuevoGastoView: View {
-    @EnvironmentObject private var store: HogarStore
+    @StateObject private var viewModel: NuevoGastoViewModel
     @Environment(\.dismiss) private var dismiss
+    @FocusState private var montoEnfocado: Bool
 
     /// Se llama después de guardar el gasto (la pantalla muestra el aviso).
     private let alGuardar: () -> Void
 
-    /// Lo que se teclea en el monto, tal cual.
-    @State private var montoTexto: String = ""
-    @State private var descripcion: String = ""
-    @State private var categoria: CategoriaGasto = .servicios
-    /// Quién pagó; `nil` = el usuario actual (el store no está disponible en `init`).
-    @State private var pagadoPor: UUID?
-    /// Roomies que NO participan. Vacío = participan todos, que es lo normal.
-    @State private var excluidos: Set<UUID> = []
-    @State private var modo: NuevoGastoModo = .iguales
-    /// `true` cuando el store rechazó el gasto.
-    @State private var mostrandoError: Bool = false
-    @FocusState private var montoEnfocado: Bool
-
-    /// - Parameter alGuardar: se llama una vez que el gasto quedó guardado.
-    init(alGuardar: @escaping () -> Void) {
+    /// - Parameters:
+    ///   - store: dónde se guarda el gasto.
+    ///   - alGuardar: se llama una vez que el gasto quedó guardado.
+    init(store: HogarStore, alGuardar: @escaping () -> Void) {
+        _viewModel = StateObject(wrappedValue: NuevoGastoViewModel(store: store))
         self.alGuardar = alGuardar
     }
 
@@ -35,7 +26,7 @@ struct NuevoGastoView: View {
                 .toolbar {
                     barraDeHerramientas
                 }
-                .alert("No se pudo guardar", isPresented: $mostrandoError) {
+                .alert("No se pudo guardar", isPresented: $viewModel.mostrandoError) {
                     Button("Entendido", role: .cancel) {}
                 } message: {
                     Text("Revisa el monto y que haya al menos una persona en la división.")
@@ -82,7 +73,7 @@ struct NuevoGastoView: View {
 
     /// Campo del monto: crece con lo que se teclea en lugar de ocupar todo el ancho.
     private var campoMonto: some View {
-        TextField("0", text: $montoTexto)
+        TextField("0", text: $viewModel.montoTexto)
             .font(.system(size: 56, weight: .bold))
             .foregroundStyle(Tema.tinta)
             .keyboardType(.decimalPad)
@@ -105,7 +96,7 @@ struct NuevoGastoView: View {
     /// Campo de texto con fondo crema y borde fino.
     private var campoDescripcion: some View {
         let forma = RoundedRectangle(cornerRadius: Tema.radioControl, style: .continuous)
-        return TextField("Ej. Recibo de luz", text: $descripcion)
+        return TextField("Ej. Recibo de luz", text: $viewModel.descripcion)
             .font(Tipografia.cuerpo)
             .foregroundStyle(Tema.tinta)
             .submitLabel(.done)
@@ -119,8 +110,8 @@ struct NuevoGastoView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(CategoriaGasto.seleccionables) { opcion in
-                    ChipSeleccionable(opcion.nombre, seleccionado: opcion == categoria) {
-                        categoria = opcion
+                    ChipSeleccionable(opcion.nombre, seleccionado: opcion == viewModel.categoria) {
+                        viewModel.categoria = opcion
                     }
                 }
             }
@@ -131,8 +122,8 @@ struct NuevoGastoView: View {
     private var seccionPagador: some View {
         VStack(alignment: .leading, spacing: 8) {
             etiqueta("¿Quién pagó?")
-            NuevoGastoPagadorSelector(seleccionado: pagadorElegido) { id in
-                pagadoPor = id
+            NuevoGastoPagadorSelector(seleccionado: viewModel.pagadorElegido) { id in
+                viewModel.pagadoPor = id
             }
         }
     }
@@ -142,12 +133,12 @@ struct NuevoGastoView: View {
         VStack(alignment: .leading, spacing: 12) {
             etiqueta("Dividir entre")
             SelectorSegmentado(opciones: NuevoGastoModo.allCases,
-                               seleccion: $modo,
+                               seleccion: $viewModel.modo,
                                deshabilitadas: [NuevoGastoModo.exactos]) { opcion in
                 opcion.titulo
             }
-            NuevoGastoDivisionCard(partes: partes, excluidos: excluidos) { id in
-                alternarParticipante(id)
+            NuevoGastoDivisionCard(partes: viewModel.partes, excluidos: viewModel.excluidos) { id in
+                viewModel.alternarParticipante(id)
             }
         }
     }
@@ -167,7 +158,7 @@ struct NuevoGastoView: View {
                     .fontWeight(.semibold)
             }
             .tint(Tema.verde)
-            .disabled(!esValido)
+            .disabled(!viewModel.esValido)
         }
     }
 
@@ -178,83 +169,14 @@ struct NuevoGastoView: View {
             .foregroundStyle(Tema.tintaSecundaria)
     }
 
-    // MARK: - Datos del formulario
-
-    /// El monto tecleado como número, o `nil` si no es un número mayor que 0.
-    /// Acepta coma o punto como separador decimal.
-    private var monto: Double? {
-        let limpio = montoTexto
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: ",", with: ".")
-        guard let valor = Double(limpio), valor.isFinite, valor > 0 else { return nil }
-        return valor
-    }
-
-    /// Quién pagó: lo que se eligió o, si no se ha tocado nada, el usuario actual.
-    private var pagadorElegido: UUID {
-        pagadoPor ?? store.usuarioActual.id
-    }
-
-    /// IDs de quienes participan, en el orden de `store.usuarios` (el mismo que usa el store
-    /// para repartir los centavos sobrantes).
-    private var participantes: [UUID] {
-        store.usuarios
-            .map { (usuario: Usuario) -> UUID in usuario.id }
-            .filter { (id: UUID) -> Bool in !excluidos.contains(id) }
-    }
-
-    /// Se puede guardar si hay un monto válido y al menos una persona en la división.
-    /// La descripción puede ir vacía: el store usa el nombre de la categoría.
-    private var esValido: Bool {
-        monto != nil && !participantes.isEmpty
-    }
-
-    /// Parte de cada participante en pesos, calculada con la misma función que usará el store,
-    /// para que lo que se ve coincida al centavo con lo que se guarda.
-    private var partes: [UUID: Double] {
-        let quienes = participantes
-        guard let total = monto, !quienes.isEmpty else { return [:] }
-        // Por encima del tope el store no acepta el gasto, y un número gigantesco
-        // no se puede pasar a centavos: no se muestra ninguna parte.
-        guard total <= HogarStore.montoMaximoPorGasto else { return [:] }
-        let temporal = Gasto(descripcion: descripcion,
-                             montoTotal: total,
-                             pagadoPor: pagadorElegido,
-                             divididoEntre: quienes,
-                             fecha: store.ahora,
-                             categoria: categoria)
-        let centavos = CalculadoraDeBalances.partesEnCentavos(de: temporal)
-        return centavos.mapValues { (valor: Int) -> Double in Dinero.aPesos(valor) }
-    }
-
     // MARK: - Acciones
 
-    /// Agrega o quita a un roomie de la división.
-    private func alternarParticipante(_ id: UUID) {
-        if excluidos.contains(id) {
-            excluidos.remove(id)
-        } else {
-            excluidos.insert(id)
-        }
-    }
-
-    /// Pide al store que guarde el gasto; si lo rechaza, avisa con una alerta.
+    /// Guarda y cierra la hoja; si el store rechaza el gasto, el ViewModel muestra la alerta.
     private func guardar() {
-        guard let total = monto else {
-            mostrandoError = true
-            return
+        if viewModel.guardar() {
+            alGuardar()
+            dismiss()
         }
-        let guardado = store.agregarGasto(descripcion: descripcion,
-                                          montoTotal: total,
-                                          categoria: categoria,
-                                          pagadoPor: pagadorElegido,
-                                          divididoEntre: participantes)
-        if guardado == nil {
-            mostrandoError = true
-            return
-        }
-        alGuardar()
-        dismiss()
     }
 
     /// Pone el cursor en el monto. Se espera a que termine de subir la hoja,
@@ -267,7 +189,7 @@ struct NuevoGastoView: View {
 }
 
 #Preview {
-    NuevoGastoView(alGuardar: {})
-        .environmentObject(HogarStore.deEjemplo())
-        .environmentObject(Navegacion())
+    let store = HogarStore.deEjemplo()
+    return NuevoGastoView(store: store, alGuardar: {})
+        .environmentObject(store)
 }

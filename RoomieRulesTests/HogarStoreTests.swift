@@ -13,13 +13,14 @@ private struct DeudaEsperada {
 final class HogarStoreTests: XCTestCase {
     // MARK: - Ayudantes
 
-    private let roberto = DatosDeEjemplo.robertoID
-    private let sara = DatosDeEjemplo.saraID
-    private let mauricio = DatosDeEjemplo.mauricioID
-    private let ana = DatosDeEjemplo.anaID
+    private let roberto = UUID(uuidString: "11111111-1111-4111-8111-111111111111")!
+    private let sara = UUID(uuidString: "22222222-2222-4222-8222-222222222222")!
+    private let mauricio = UUID(uuidString: "33333333-3333-4333-8333-333333333333")!
+    private let ana = UUID(uuidString: "44444444-4444-4444-8444-444444444444")!
 
+    /// Los cuatro roomies de `datos_ejemplo.json`, en el orden del depa.
     private var todos: [UUID] {
-        DatosDeEjemplo.usuarios.map { $0.id }
+        [roberto, sara, mauricio, ana]
     }
 
     /// Miércoles 11 de noviembre de 2026, 12:00.
@@ -33,11 +34,11 @@ final class HogarStoreTests: XCTestCase {
     }
 
     /// Store con datos de ejemplo, almacén en memoria y notificador de prueba.
-    private func crearStore() -> (store: HogarStore, almacen: AlmacenEnMemoria, notificador: NotificadorDePrueba) {
+    private func crearStore() throws -> (store: HogarStore, almacen: AlmacenEnMemoria, notificador: NotificadorDePrueba) {
         let momento = hoy
         let almacen = AlmacenEnMemoria()
         let notificador = NotificadorDePrueba()
-        let store = HogarStore(almacen: almacen, notificador: notificador, reloj: { momento })
+        let store = try HogarStore(almacen: almacen, notificador: notificador, reloj: { momento })
         return (store: store, almacen: almacen, notificador: notificador)
     }
 
@@ -60,7 +61,7 @@ final class HogarStoreTests: XCTestCase {
     // MARK: - 1. Estado inicial
 
     func testEstadoInicialConLosDatosDeEjemplo() throws {
-        let store = crearStore().store
+        let store = try crearStore().store
 
         XCTAssertEqual(store.usuarios.count, 4)
         XCTAssertEqual(store.usuarioActual.id, roberto)
@@ -91,13 +92,13 @@ final class HogarStoreTests: XCTestCase {
     }
 
     func testLaSemanaInicialEmpiezaElLunes9() throws {
-        let store = crearStore().store
+        let store = try crearStore().store
         let lunes = try XCTUnwrap(Calendar.roomie.date(from: DateComponents(year: 2026, month: 11, day: 9)))
         XCTAssertEqual(store.inicioSemana, lunes)
     }
 
-    func testCrearElStoreGuardaElEstadoInicialUnaSolaVez() {
-        let creado = crearStore()
+    func testCrearElStoreGuardaElEstadoInicialUnaSolaVez() throws {
+        let creado = try crearStore()
         XCTAssertEqual(creado.almacen.vecesGuardado, 1)
         XCTAssertEqual(creado.almacen.estadoGuardado, creado.store.estado)
     }
@@ -105,7 +106,7 @@ final class HogarStoreTests: XCTestCase {
     // MARK: - 2. Criterio de éxito: registrar la luz actualiza las deudas
 
     func testRegistrarLaLuzActualizaLasDeudas() throws {
-        let store = crearStore().store
+        let store = try crearStore().store
 
         let gasto = try XCTUnwrap(store.agregarGasto(descripcion: "Recibo de luz", montoTotal: 840,
                                                     categoria: .servicios, pagadoPor: roberto,
@@ -142,7 +143,7 @@ final class HogarStoreTests: XCTestCase {
     }
 
     func testRegistrarUnGastoPagadoPorOtroLlevaElDetalleDeQuienPago() throws {
-        let store = crearStore().store
+        let store = try crearStore().store
         let gasto = try XCTUnwrap(store.agregarGasto(descripcion: "Pizza", montoTotal: 200,
                                                     categoria: .otro, pagadoPor: sara,
                                                     divididoEntre: todos))
@@ -151,8 +152,8 @@ final class HogarStoreTests: XCTestCase {
         XCTAssertEqual(actividad.detalle, "Pagó Sara")
     }
 
-    func testAgregarUnGastoSeGuardaUnaSolaVez() {
-        let creado = crearStore()
+    func testAgregarUnGastoSeGuardaUnaSolaVez() throws {
+        let creado = try crearStore()
         let antes = creado.almacen.vecesGuardado
         creado.store.agregarGasto(descripcion: "Agua", montoTotal: 100, categoria: .servicios,
                                   pagadoPor: roberto, divididoEntre: todos)
@@ -160,7 +161,7 @@ final class HogarStoreTests: XCTestCase {
     }
 
     func testElMontoSeGuardaRedondeadoAlCentavo() throws {
-        let store = crearStore().store
+        let store = try crearStore().store
         let gasto = try XCTUnwrap(store.agregarGasto(descripcion: "Café", montoTotal: 10.006,
                                                     categoria: .otro, pagadoPor: roberto,
                                                     divididoEntre: todos))
@@ -169,8 +170,8 @@ final class HogarStoreTests: XCTestCase {
 
     // MARK: - 3. Validaciones de agregarGasto
 
-    func testAgregarGastoConDatosInvalidosDevuelveNilYNoCambiaNada() {
-        let store = crearStore().store
+    func testAgregarGastoConDatosInvalidosDevuelveNilYNoCambiaNada() throws {
+        let store = try crearStore().store
         let antes = store.estado
 
         func intentar(_ monto: Double, pagador: UUID, entre: [UUID]) -> Gasto? {
@@ -193,7 +194,7 @@ final class HogarStoreTests: XCTestCase {
     }
 
     func testDescripcionVaciaUsaElNombreDeLaCategoria() throws {
-        let store = crearStore().store
+        let store = try crearStore().store
 
         let vacia = try XCTUnwrap(store.agregarGasto(descripcion: "", montoTotal: 100, categoria: .servicios,
                                                     pagadoPor: roberto, divididoEntre: todos))
@@ -205,7 +206,7 @@ final class HogarStoreTests: XCTestCase {
     }
 
     func testLosParticipantesSeGuardanSinRepetidosNiDesconocidosYEnElOrdenDelDepa() throws {
-        let store = crearStore().store
+        let store = try crearStore().store
         let gasto = try XCTUnwrap(store.agregarGasto(descripcion: "Cena", montoTotal: 90, categoria: .otro,
                                                     pagadoPor: roberto,
                                                     divididoEntre: [ana, sara, sara, UUID()]))
@@ -215,7 +216,7 @@ final class HogarStoreTests: XCTestCase {
     // MARK: - 4. eliminarGasto
 
     func testEliminarUnGastoRecienRegistradoQuitaSuActividad() throws {
-        let store = crearStore().store
+        let store = try crearStore().store
         let gasto = try XCTUnwrap(store.agregarGasto(descripcion: "Cena", montoTotal: 400, categoria: .otro,
                                                     pagadoPor: roberto, divididoEntre: todos))
         XCTAssertEqual(store.gastos.count, 5)
@@ -231,7 +232,7 @@ final class HogarStoreTests: XCTestCase {
     }
 
     func testEliminarElGastoDeLuzDeEjemploRecalculaElBalance() throws {
-        let store = crearStore().store
+        let store = try crearStore().store
         let luz = try XCTUnwrap(store.gastos.first(where: { $0.descripcion == "Recibo de luz" }))
 
         store.eliminarGasto(luz)
@@ -246,7 +247,7 @@ final class HogarStoreTests: XCTestCase {
     // MARK: - 5. Palomear tareas
 
     func testPalomearUnaTareaPropiaYQuitarLaPalomita() throws {
-        let store = crearStore().store
+        let store = try crearStore().store
         let limpiar = try tarea("Limpiar baño", en: store)
         XCTAssertTrue(store.puedeCompletar(limpiar))
 
@@ -265,7 +266,7 @@ final class HogarStoreTests: XCTestCase {
     }
 
     func testNoSePuedePalomearLaTareaDeOtroRoomie() throws {
-        let store = crearStore().store
+        let store = try crearStore().store
         let basura = try tarea("Sacar la basura", en: store)
         XCTAssertFalse(store.puedeCompletar(basura))
 
@@ -280,7 +281,7 @@ final class HogarStoreTests: XCTestCase {
     // MARK: - 6. Toque
 
     func testDarToqueALaTareaDeSara() throws {
-        let creado = crearStore()
+        let creado = try crearStore()
         let store = creado.store
         let basura = try tarea("Sacar la basura", en: store)
         XCTAssertTrue(store.puedeDarToque(basura))
@@ -305,7 +306,7 @@ final class HogarStoreTests: XCTestCase {
     }
 
     func testUnSegundoToqueSeguidoNoSeEnvia() throws {
-        let creado = crearStore()
+        let creado = try crearStore()
         let store = creado.store
         let basura = try tarea("Sacar la basura", en: store)
 
@@ -318,7 +319,7 @@ final class HogarStoreTests: XCTestCase {
     }
 
     func testNoSePuedeDarToqueALaTareaPropiaNiALaYaCompletada() throws {
-        let creado = crearStore()
+        let creado = try crearStore()
         let store = creado.store
         let propia = try tarea("Limpiar baño", en: store)
         let completada = try tarea("Lavar trastes", en: store)
@@ -331,7 +332,7 @@ final class HogarStoreTests: XCTestCase {
     // MARK: - 7. Liquidar
 
     func testLiquidarLaDeudaDeSaraConRoberto() throws {
-        let store = crearStore().store
+        let store = try crearStore().store
         let deuda = try XCTUnwrap(store.misTransferencias.first)
         XCTAssertEqual(deuda.de, sara)
         XCTAssertEqual(deuda.para, roberto)
@@ -360,7 +361,7 @@ final class HogarStoreTests: XCTestCase {
     }
 
     func testLiquidarDosVecesLaMismaDeudaNoLaRegistraDosVeces() throws {
-        let store = crearStore().store
+        let store = try crearStore().store
         let deuda = try XCTUnwrap(store.misTransferencias.first)
 
         store.liquidar(deuda)
@@ -375,7 +376,7 @@ final class HogarStoreTests: XCTestCase {
     // MARK: - 8. Lista del súper
 
     func testAgregarUnArticuloALaLista() throws {
-        let store = crearStore().store
+        let store = try crearStore().store
 
         store.agregarArticulo("Pan")
 
@@ -387,8 +388,8 @@ final class HogarStoreTests: XCTestCase {
         XCTAssertFalse(nuevo.fueComprado)
     }
 
-    func testNoSeAgregaUnArticuloVacioNiRepetido() {
-        let store = crearStore().store
+    func testNoSeAgregaUnArticuloVacioNiRepetido() throws {
+        let store = try crearStore().store
         let antes = store.estado
 
         store.agregarArticulo("  ")
@@ -400,7 +401,7 @@ final class HogarStoreTests: XCTestCase {
     }
 
     func testSePuedeVolverAAgregarUnArticuloYaComprado() throws {
-        let store = crearStore().store
+        let store = try crearStore().store
 
         // "Tortillas" ya está comprado en los datos de ejemplo, así que no estorba.
         store.agregarArticulo("Tortillas")
@@ -410,7 +411,7 @@ final class HogarStoreTests: XCTestCase {
     }
 
     func testAlternarCompradoYLimpiarComprados() throws {
-        let store = crearStore().store
+        let store = try crearStore().store
         let papel = try XCTUnwrap(store.articulos.first(where: { $0.nombre == "Papel de baño" }))
 
         store.alternarComprado(papel)
@@ -429,8 +430,8 @@ final class HogarStoreTests: XCTestCase {
         XCTAssertEqual(store.articulosPorComprar, 3)
     }
 
-    func testLosArticulosSeOrdenanPrimeroLosPendientes() {
-        let store = crearStore().store
+    func testLosArticulosSeOrdenanPrimeroLosPendientes() throws {
+        let store = try crearStore().store
         let ordenados = store.articulosOrdenados
         XCTAssertEqual(ordenados.count, 5)
         XCTAssertEqual(ordenados.first?.nombre, "Huevo (30 pzas)")
@@ -440,7 +441,7 @@ final class HogarStoreTests: XCTestCase {
     // MARK: - 9. Modo Compras
 
     func testActivarYTerminarModoCompras() throws {
-        let creado = crearStore()
+        let creado = try crearStore()
         let store = creado.store
         XCTAssertFalse(store.estoyDeCompras)
 
@@ -464,8 +465,8 @@ final class HogarStoreTests: XCTestCase {
         XCTAssertFalse(store.estoyDeCompras)
     }
 
-    func testSoloQuienActivoElModoComprasPuedeTerminarlo() {
-        let store = crearStore().store
+    func testSoloQuienActivoElModoComprasPuedeTerminarlo() throws {
+        let store = try crearStore().store
         XCTAssertNotNil(store.modoCompras)
 
         // El de ejemplo es de Mauricio y el usuario actual es Roberto.
@@ -478,27 +479,27 @@ final class HogarStoreTests: XCTestCase {
         XCTAssertNil(store.modoCompras)
     }
 
-    func testElModoComprasDeEjemploCaducaDespuesDeDosHoras() {
+    func testElModoComprasDeEjemploCaducaDespuesDeDosHoras() throws {
         let momento = hoy
-        let almacen = AlmacenEnMemoria(estadoInicial: DatosDeEjemplo.estado(hoy: momento))
+        let almacen = AlmacenEnMemoria(estadoInicial: try DatosDeEjemplo.estado(hoy: momento))
 
         // El de ejemplo empezó 10 minutos antes de `hoy`: una hora después sigue vigente.
         let unaHoraDespues = momento.addingTimeInterval(60 * 60)
-        let storeTemprano = HogarStore(almacen: almacen, notificador: NotificadorDePrueba(),
+        let storeTemprano = try HogarStore(almacen: almacen, notificador: NotificadorDePrueba(),
                                        reloj: { unaHoraDespues })
         XCTAssertNotNil(storeTemprano.modoCompras)
 
         // Tres horas después ya pasaron más de 2 horas desde su inicio.
         let tresHorasDespues = momento.addingTimeInterval(3 * 60 * 60)
-        let storeTarde = HogarStore(almacen: almacen, notificador: NotificadorDePrueba(),
+        let storeTarde = try HogarStore(almacen: almacen, notificador: NotificadorDePrueba(),
                                     reloj: { tresHorasDespues })
         XCTAssertNil(storeTarde.modoCompras)
         XCTAssertFalse(storeTarde.estoyDeCompras)
     }
 
-    func testSePuedeTerminarUnModoComprasQueYaCaduco() {
+    func testSePuedeTerminarUnModoComprasQueYaCaduco() throws {
         var momento = hoy
-        let store = HogarStore(almacen: AlmacenEnMemoria(), notificador: NotificadorDePrueba(),
+        let store = try HogarStore(almacen: AlmacenEnMemoria(), notificador: NotificadorDePrueba(),
                                reloj: { momento })
         store.activarModoCompras(lugar: "")
 
@@ -511,8 +512,8 @@ final class HogarStoreTests: XCTestCase {
 
     // MARK: - 10. Eventos
 
-    func testAgregarEventoConTituloVacioNoHaceNada() {
-        let store = crearStore().store
+    func testAgregarEventoConTituloVacioNoHaceNada() throws {
+        let store = try crearStore().store
         let antes = store.estado
 
         store.agregarEvento(titulo: "   ", fecha: hoy, tipo: .evento)
@@ -522,7 +523,7 @@ final class HogarStoreTests: XCTestCase {
     }
 
     func testAgregarEventoConTituloValidoApareceEnSuDia() throws {
-        let store = crearStore().store
+        let store = try crearStore().store
         let dia = hoy
         XCTAssertFalse(store.hayEventos(en: dia))
 
@@ -541,7 +542,7 @@ final class HogarStoreTests: XCTestCase {
     }
 
     func testLosEventosDeEjemploCaenEnSusDias() throws {
-        let store = crearStore().store
+        let store = try crearStore().store
         // Jueves 12 de noviembre: la junta de roomies. Viernes 13: nada.
         let jueves = try XCTUnwrap(Calendar.roomie.date(from: DateComponents(year: 2026, month: 11, day: 12, hour: 9)))
         let viernes = try XCTUnwrap(Calendar.roomie.date(from: DateComponents(year: 2026, month: 11, day: 13, hour: 9)))
@@ -552,8 +553,8 @@ final class HogarStoreTests: XCTestCase {
 
     // MARK: - 11. Cambiar de roomie
 
-    func testCambiarDeRoomieCambiaElBalanceYLasTransferencias() {
-        let store = crearStore().store
+    func testCambiarDeRoomieCambiaElBalanceYLasTransferencias() throws {
+        let store = try crearStore().store
 
         store.cambiarUsuarioActual(a: sara)
 
@@ -565,8 +566,8 @@ final class HogarStoreTests: XCTestCase {
         ])
     }
 
-    func testCambiarAUnRoomieQueNoExisteNoHaceNada() {
-        let store = crearStore().store
+    func testCambiarAUnRoomieQueNoExisteNoHaceNada() throws {
+        let store = try crearStore().store
         let antes = store.estado
 
         store.cambiarUsuarioActual(a: UUID())
@@ -578,7 +579,7 @@ final class HogarStoreTests: XCTestCase {
     // MARK: - 12. Simular cambio de semana
 
     func testSimularCambioDeSemanaRotaLasTareas() throws {
-        let store = crearStore().store
+        let store = try crearStore().store
         let semanaAntes = store.inicioSemana
 
         store.simularCambioDeSemana()
@@ -597,8 +598,8 @@ final class HogarStoreTests: XCTestCase {
 
     // MARK: - 13. Persistencia y restablecer
 
-    func testCadaCambioSeGuardaEnElAlmacen() {
-        let creado = crearStore()
+    func testCadaCambioSeGuardaEnElAlmacen() throws {
+        let creado = try crearStore()
 
         creado.store.agregarArticulo("Pan")
 
@@ -606,8 +607,8 @@ final class HogarStoreTests: XCTestCase {
         XCTAssertEqual(creado.almacen.vecesGuardado, 2)
     }
 
-    func testUnCambioQueNoCambiaNadaNoSeGuarda() {
-        let creado = crearStore()
+    func testUnCambioQueNoCambiaNadaNoSeGuarda() throws {
+        let creado = try crearStore()
         let guardadosAntes = creado.almacen.vecesGuardado
 
         creado.store.agregarArticulo("  ")
@@ -618,13 +619,13 @@ final class HogarStoreTests: XCTestCase {
         XCTAssertEqual(creado.almacen.vecesGuardado, guardadosAntes + 1)
     }
 
-    func testUnSegundoStoreArrancaConLoQueSeGuardo() {
-        let creado = crearStore()
+    func testUnSegundoStoreArrancaConLoQueSeGuardo() throws {
+        let creado = try crearStore()
         creado.store.agregarArticulo("Pan")
         creado.store.cambiarUsuarioActual(a: sara)
 
         let momento = hoy
-        let segundo = HogarStore(almacen: creado.almacen, notificador: NotificadorDePrueba(),
+        let segundo = try HogarStore(almacen: creado.almacen, notificador: NotificadorDePrueba(),
                                  reloj: { momento })
 
         XCTAssertEqual(segundo.estado, creado.store.estado)
@@ -632,56 +633,104 @@ final class HogarStoreTests: XCTestCase {
         XCTAssertEqual(segundo.articulosPorComprar, 5)
     }
 
-    func testRestablecerDatosDeEjemploRegresaAlEstadoOriginal() {
-        let creado = crearStore()
+    func testRestablecerDatosDeEjemploRegresaAlEstadoOriginal() throws {
+        let creado = try crearStore()
         let store = creado.store
         store.agregarGasto(descripcion: "Pizza", montoTotal: 300, categoria: .otro,
                            pagadoPor: roberto, divididoEntre: todos)
         store.agregarArticulo("Pan")
         store.cambiarUsuarioActual(a: ana)
-        XCTAssertNotEqual(store.estado, DatosDeEjemplo.estado(hoy: hoy))
+        XCTAssertNotEqual(store.estado, try DatosDeEjemplo.estado(hoy: hoy))
 
-        store.restablecerDatosDeEjemplo()
+        try store.restablecerDatosDeEjemplo()
 
-        XCTAssertEqual(store.estado, DatosDeEjemplo.estado(hoy: hoy))
+        XCTAssertEqual(store.estado, try DatosDeEjemplo.estado(hoy: hoy))
         XCTAssertEqual(creado.almacen.estadoGuardado, store.estado)
         XCTAssertEqual(store.usuarioActual.id, roberto)
     }
 
-    func testElStoreDeEjemploUsaLosDatosDeEjemplo() {
+    func testElStoreDeEjemploUsaLosDatosDeEjemplo() throws {
         let store = HogarStore.deEjemplo(hoy: hoy)
-        XCTAssertEqual(store.estado, DatosDeEjemplo.estado(hoy: hoy))
+        XCTAssertEqual(store.estado, try DatosDeEjemplo.estado(hoy: hoy))
         XCTAssertEqual(store.ahora, hoy)
     }
 
-    func testUnAlmacenConUnaVersionDistintaSeDescartaYArrancaConLosDatosDeEjemplo() {
+    func testUnAlmacenConUnaVersionDistintaSeDescartaYArrancaConLosDatosDeEjemplo() throws {
         let momento = hoy
-        var viejo = DatosDeEjemplo.estado(hoy: momento)
+        var viejo = try DatosDeEjemplo.estado(hoy: momento)
         viejo.version = EstadoHogar.versionActual + 1
         viejo.nombreHogar = "Depa viejo"
         let almacen = AlmacenEnMemoria(estadoInicial: viejo)
 
-        let store = HogarStore(almacen: almacen, notificador: NotificadorDePrueba(), reloj: { momento })
+        let store = try HogarStore(almacen: almacen, notificador: NotificadorDePrueba(), reloj: { momento })
 
         XCTAssertEqual(store.nombreHogar, "Depa Mixcoac")
         XCTAssertEqual(store.estado.version, EstadoHogar.versionActual)
     }
 
-    func testUnArchivoIlegibleSeRespaldaAntesDeSobrescribirlo() throws {
-        let carpeta = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: carpeta) }
-        let almacen = AlmacenEnArchivo(archivo: carpeta.appendingPathComponent("estado.json"))
+    // MARK: - 14. UserDefaults, JSON local y arranque
+
+    /// `UserDefaults` propios de una prueba, para no tocar los de la app.
+    private func defaultsDePrueba() throws -> UserDefaults {
+        let nombre = "RoomieRulesTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: nombre))
+        addTeardownBlock { defaults.removePersistentDomain(forName: nombre) }
+        return defaults
+    }
+
+    func testUserDefaultsGuardaYRecuperaElEstado() throws {
+        let almacen = AlmacenEnUserDefaults(defaults: try defaultsDePrueba())
+        let estado = try DatosDeEjemplo.estado(hoy: hoy)
+
+        almacen.guardar(estado)
+
+        XCTAssertEqual(almacen.cargar(), estado)
+    }
+
+    func testDatosIlegiblesEnUserDefaultsSeRespaldanAntesDeSobrescribirlos() throws {
+        let defaults = try defaultsDePrueba()
+        let almacen = AlmacenEnUserDefaults(defaults: defaults)
         let datosDelUsuario = Data("{\"formato\": \"de otra versión\"}".utf8)
-        try datosDelUsuario.write(to: almacen.archivo)
+        defaults.set(datosDelUsuario, forKey: almacen.clave)
 
         let momento = hoy
-        let store = HogarStore(almacen: almacen, notificador: NotificadorDePrueba(), reloj: { momento })
+        let store = try HogarStore(almacen: almacen, notificador: NotificadorDePrueba(), reloj: { momento })
 
         // Arranca con los datos de ejemplo, pero lo que había quedó intacto en el respaldo.
         XCTAssertEqual(store.nombreHogar, "Depa Mixcoac")
-        XCTAssertEqual(try Data(contentsOf: almacen.respaldo), datosDelUsuario)
-        XCTAssertNotNil(almacen.cargar())
+        XCTAssertEqual(defaults.data(forKey: almacen.claveRespaldo), datosDelUsuario)
+        XCTAssertEqual(almacen.cargar(), store.estado)
+    }
+
+    func testSinElJSONDeEjemploLaCargaFallaConUnError() {
+        // El bundle de las pruebas no trae `datos_ejemplo.json`.
+        XCTAssertThrowsError(try DatosDeEjemplo.estado(hoy: hoy, bundle: Bundle(for: HogarStoreTests.self))) { error in
+            XCTAssertEqual(error as? ErrorDeDatosDeEjemplo, .noEncontrado)
+        }
+    }
+
+    func testElArranqueMuestraElErrorSiNoSePuedenLeerLosDatos() {
+        let viewModel = RaizViewModel(crearStore: { throw ErrorDeDatosDeEjemplo.ilegible })
+
+        viewModel.cargar()
+
+        guard case .error(let mensaje) = viewModel.fase else {
+            return XCTFail("Debería mostrar el error, no \(viewModel.fase)")
+        }
+        XCTAssertEqual(mensaje, ErrorDeDatosDeEjemplo.ilegible.errorDescription)
+    }
+
+    func testElArranqueQuedaListoConLosDatos() {
+        let momento = hoy
+        let viewModel = RaizViewModel(crearStore: {
+            try HogarStore(almacen: AlmacenEnMemoria(), notificador: NotificadorDePrueba(), reloj: { momento })
+        })
+
+        viewModel.cargar()
+
+        guard case .lista(let store) = viewModel.fase else {
+            return XCTFail("Debería quedar lista, no \(viewModel.fase)")
+        }
+        XCTAssertEqual(store.nombreHogar, "Depa Mixcoac")
     }
 }

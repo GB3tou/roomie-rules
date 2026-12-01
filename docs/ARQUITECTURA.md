@@ -12,7 +12,10 @@ carpeta y las reglas que sigue todo el código. Si vas a agregar algo, empieza p
 | Interfaz | **SwiftUI**, solo iPhone, modo claro | Es lo que pide el curso y lo que muestran las pantallas. |
 | Versión mínima | **iOS 17.0**, lenguaje **Swift 5** | Abre y compila en Xcode 15 o más nuevo. |
 | Estado | Un solo `HogarStore` (`ObservableObject`) compartido con `.environmentObject` | Una única fuente de verdad: si se registra un gasto, todas las pantallas se actualizan solas. |
-| Persistencia | Archivo **JSON local** (`Application Support`) | El PRD (riesgo 1) deja abierta la sincronización; la v1 usa datos simulados en un solo dispositivo. |
+| Arquitectura | **MVVM**: un ViewModel (`ObservableObject`) por pantalla principal en `ViewModels/` | Las vistas solo dibujan; los textos, la validación y las acciones viven en el ViewModel, que usa `HogarStore` como modelo. |
+| Navegación | `TabView` con un **`NavigationStack`** por pestaña y **`NavigationLink`** a pantallas de detalle | Detalle de gasto, detalle de tarea, Roomies y Próximos eventos se empujan dentro de su pestaña. |
+| Persistencia | **`UserDefaults`** (el estado completo como JSON bajo la clave `estadoHogar`) | El PRD (riesgo 1) deja abierta la sincronización; la v1 usa datos simulados en un solo dispositivo. |
+| Datos iniciales | **JSON local** `Datos/datos_ejemplo.json` dentro del bundle | La primera vez (o si lo guardado no se puede leer) la app arranca con este depa; la pantalla de carga muestra un error con "Reintentar" si el JSON falta o está dañado. |
 | Notificaciones | **Locales** (`UserNotifications`) | El PRD (riesgo 2) pide simular el push del "Toque" y del "Modo Compras" sin cuenta de desarrollador de pago. |
 | Deudas | Balance neto por persona + emparejamiento de deudores con acreedores, en **centavos enteros** | Resuelve el riesgo 3 del PRD (cobros circulares) sin errores de redondeo. |
 | Dependencias | **Ninguna** externa | Se clona y corre, sin instalar nada. |
@@ -27,8 +30,9 @@ RoomieRules/
 ├── Modelos/                  Entidades del PRD: Usuario, Tarea, Gasto, ArtSuper… (solo datos)
 ├── Utilidades/               Calendario (semana que empieza en lunes) y formatos de dinero/fechas
 ├── Logica/                   Reglas puras, sin interfaz: balances, simplificación de deudas, rotación
-├── Servicios/                Lo que toca al sistema: guardar en disco y mandar notificaciones
-├── Datos/                    HogarStore (el estado de la app) y los datos de ejemplo
+├── Servicios/                Lo que toca al sistema: guardar en UserDefaults y mandar notificaciones
+├── Datos/                    HogarStore (el estado de la app) y los datos de ejemplo (datos_ejemplo.json)
+├── ViewModels/               Un ViewModel por pantalla principal, más el del arranque (carga y error)
 ├── Tema/                     Colores, tipografías y medidas
 ├── Componentes/              Piezas visuales reutilizables (avatar, tarjeta, casillas, chips…)
 ├── Pantallas/
@@ -42,15 +46,18 @@ scripts/                      Utilidades de mantenimiento (generar el proyecto d
 docs/                         Esta documentación
 ```
 
-**Flujo de datos:** `Pantalla` → llama un método de `HogarStore` → el store cambia `estado`
-→ se guarda en disco → SwiftUI redibuja todas las pantallas que lo observan.
-Las pantallas **nunca** modifican los datos directamente.
+**Flujo de datos (MVVM):** `Vista` → llama un método de su `ViewModel` → el ViewModel llama a
+`HogarStore` → el store cambia `estado` → se guarda en `UserDefaults` → el store avisa a los
+ViewModels (`reenviarCambios`) → SwiftUI redibuja. Las vistas **nunca** modifican los datos directamente.
 
 ```
- Pantallas (SwiftUI) ──acciones──▶ HogarStore ──usa──▶ Logica (cálculos puros)
-        ▲                              │      └─usa──▶ Servicios (disco, notificaciones)
-        └────── @Published estado ─────┘
+ Vistas (SwiftUI) ──acciones──▶ ViewModels ──▶ HogarStore ──usa──▶ Logica (cálculos puros)
+        ▲                          ▲              │      └─usa──▶ Servicios (UserDefaults, notificaciones)
+        └── @Published ────────────┴── cambios ───┘
 ```
+
+Al abrir la app, `VistaRaiz` usa `RaizViewModel` (`cargando` → `lista` o `error`): muestra
+"Cargando el depa…", luego las pestañas, o una pantalla de error con "Reintentar".
 
 ## 3. Modelo de datos (`RoomieRules/Modelos/`)
 
@@ -163,9 +170,8 @@ Algoritmo de deudas (para explicarlo en clase):
 protocol AlmacenDeEstado {
     func cargar() -> EstadoHogar?            // nil si no hay nada guardado o no se pudo leer
     func guardar(_ estado: EstadoHogar)
-    func borrar()
 }
-struct AlmacenEnArchivo: AlmacenDeEstado     // JSON en Application Support/RoomieRules/estado.json
+struct AlmacenEnUserDefaults: AlmacenDeEstado // JSON en UserDefaults, clave "estadoHogar" (respaldo en "estadoHogar.respaldo")
 final class AlmacenEnMemoria: AlmacenDeEstado // para #Preview y pruebas
 
 protocol Notificador: AnyObject {
@@ -190,12 +196,13 @@ enum MensajesDeToque {                        // recordatorios amistosos ya escr
 
 ```swift
 final class HogarStore: ObservableObject {
-    @Published private(set) var estado: EstadoHogar        // cada cambio se guarda en disco
+    @Published private(set) var estado: EstadoHogar        // cada cambio se guarda en UserDefaults
 
-    init(almacen: AlmacenDeEstado = AlmacenEnArchivo(),
-         notificador: Notificador = NotificadorLocal.compartido,
-         reloj: @escaping () -> Date = { Date() })
-    static func deEjemplo(hoy: Date = Date()) -> HogarStore // datos de ejemplo, sin disco ni notificaciones
+    convenience init(almacen: AlmacenDeEstado = AlmacenEnUserDefaults(),
+                     notificador: Notificador = NotificadorLocal.compartido,
+                     reloj: @escaping () -> Date = { Date() }) throws   // lo guardado, o el JSON de ejemplo
+    init(estado: EstadoHogar, almacen: AlmacenDeEstado, notificador: Notificador, reloj: @escaping () -> Date)
+    static func deEjemplo(hoy: Date = Date()) -> HogarStore // datos de ejemplo, sin guardar ni notificar
 
     var ahora: Date
 
@@ -267,7 +274,7 @@ final class HogarStore: ObservableObject {
 
     // Demo  (HogarStore+Demo.swift)
     func cambiarUsuarioActual(a id: UUID)       // "ver la app como otro roomie"
-    func restablecerDatosDeEjemplo()
+    func restablecerDatosDeEjemplo() throws  // vuelve a leer datos_ejemplo.json
 }
 ```
 
@@ -289,11 +296,13 @@ final class Navegacion: ObservableObject {
 
 ### 4.6 App (`App/`)
 
-- `RoomieRulesApp` (`@main`): crea `HogarStore` y `Navegacion`, los inyecta con `.environmentObject`,
-  fija `.environment(\.locale, Locale.roomie)`, modo claro y el color de acento; al volver a
-  primer plano llama `store.actualizarRotacionSiHaceFalta()`.
-- `VistaPrincipal`: `TabView` con las 4 pestañas — `InicioView()`, `TareasView()`, `GastosView()`, `HogarView()`
-  (ninguna recibe parámetros: leen `HogarStore` y `Navegacion` con `@EnvironmentObject`).
+- `RoomieRulesApp` (`@main`): muestra `VistaRaiz` con `.environment(\.locale, Locale.roomie)`, modo claro y el color de acento.
+- `VistaRaiz`: carga los datos con `RaizViewModel` y muestra carga, error o `VistaPrincipal`; inyecta `HogarStore` y `Navegacion` con `.environmentObject`.
+- `VistaPrincipal`: `TabView` con las 4 pestañas, cada una dentro de su `NavigationStack` —
+  `InicioView(store:)`, `TareasView(store:)`, `GastosView(store:)`, `HogarView(store:)`; cada una crea su ViewModel.
+  Al volver a primer plano llama `store.actualizarRotacionSiHaceFalta()`.
+- Pantallas de detalle (con `NavigationLink`): `RoomiesView` (desde los avatares de Inicio), `TareaDetalleView`
+  (título de una tarea), `GastoDetalleView` (tarjeta del historial) y `ProximosEventosView` (calendario de Hogar).
 
 ## 5. Sistema de diseño (`Tema/` y `Componentes/`)
 
@@ -358,7 +367,7 @@ hace en Windows), así que estas reglas existen para que el proyecto **compile a
 13. Cada vista principal incluye un `#Preview` que usa `HogarStore.deEjemplo()` y `Navegacion()`.
 14. Sin dependencias externas, sin imágenes ni fuentes añadidas: solo SF Symbols y la fuente del sistema.
 
-## 7. Datos de ejemplo (`Datos/DatosDeEjemplo.swift`)
+## 7. Datos de ejemplo (`Datos/datos_ejemplo.json` + `Datos/DatosDeEjemplo.swift`)
 
 La app arranca con el depa de las pantallas, con fechas **relativas al día en que se abre**
 para que siempre se vea viva:
@@ -375,5 +384,6 @@ para que siempre se vea viva:
 - **Lo que pasa en casa**: Mauricio activó Modo Compras (hace 10 min) · Sara registró Internet · $600 (hace 2 h).
 - **Calendario**: Junta de roomies (jueves 20:00) · Visita de los papás de Sara (sábado 14:00) · Viene el plomero (martes siguiente 10:00).
 
-Los IDs de los cuatro roomies son constantes (`DatosDeEjemplo.robertoID`, `saraID`, `mauricioID`, `anaID`)
-para poder usarlos en pruebas y vistas previas.
+Todo está en `datos_ejemplo.json`. Las fechas van relativas ("haceDias", "haceMinutos", "diaLimite"
+desde el lunes, "dia" y "hora" para eventos) y `DatosDeEjemplo` las convierte a fechas reales.
+Los IDs son fijos en el JSON (las pruebas usan los de los cuatro roomies).

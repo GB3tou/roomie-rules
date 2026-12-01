@@ -26,9 +26,4 @@ final class AlmacenEnMemoria: AlmacenDeEstado {
         estadoGuardado = estado
         vecesGuardado += 1
     }
-
-    /// Olvida lo guardado.
-    func borrar() {
-        estadoGuardado = nil
-    }
 }

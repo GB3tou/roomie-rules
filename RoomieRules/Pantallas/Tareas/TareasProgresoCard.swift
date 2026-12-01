@@ -2,21 +2,10 @@ import SwiftUI
 
 /// Tarjeta de arriba de Tareas: "1 de 5 listas" y una barra con el avance de la semana.
 struct TareasProgresoCard: View {
-    @EnvironmentObject private var store: HogarStore
-
-    /// Texto principal, armado aparte para mantener el cuerpo corto.
-    private var textoAvance: String {
-        "\(store.tareasCompletadas) de \(store.tareas.count) listas"
-    }
-
-    /// Proporción de tareas hechas (0 si no hay tareas).
-    private var proporcion: Double {
-        let total = store.tareas.count
-        if total == 0 {
-            return 0
-        }
-        return Double(store.tareasCompletadas) / Double(total)
-    }
+    /// Ej. "1 de 5 listas".
+    let textoAvance: String
+    /// Avance de 0 a 1.
+    let proporcion: Double
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -55,8 +44,7 @@ struct TareasProgresoCard: View {
 }
 
 #Preview {
-    TareasProgresoCard()
+    TareasProgresoCard(textoAvance: "1 de 5 listas", proporcion: 0.2)
         .padding(Tema.margen)
         .background(Tema.fondo)
-        .environmentObject(HogarStore.deEjemplo())
 }

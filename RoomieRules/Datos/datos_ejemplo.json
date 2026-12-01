@@ -1,0 +1,77 @@
+{
+  "nombreHogar": "Depa Mixcoac",
+  "usuarioActualID": "11111111-1111-4111-8111-111111111111",
+  "usuarios": [
+    { "id": "11111111-1111-4111-8111-111111111111", "nombre": "Roberto", "fotoPerfil": "", "colorAvatar": "verde" },
+    { "id": "22222222-2222-4222-8222-222222222222", "nombre": "Sara", "fotoPerfil": "", "colorAvatar": "morado" },
+    { "id": "33333333-3333-4333-8333-333333333333", "nombre": "Mauricio", "fotoPerfil": "", "colorAvatar": "naranja" },
+    { "id": "44444444-4444-4444-8444-444444444444", "nombre": "Ana", "fotoPerfil": "", "colorAvatar": "azul" }
+  ],
+  "tareas": [
+    { "id": "D0DA7005-0000-4000-8000-000000000101", "titulo": "Limpiar baño", "area": "bano",
+      "asignadoA": "11111111-1111-4111-8111-111111111111", "completada": false, "frecuencia": "semanal", "diaLimite": 4 },
+    { "id": "D0DA7005-0000-4000-8000-000000000102", "titulo": "Trapear pasillo", "area": "comunes",
+      "asignadoA": "11111111-1111-4111-8111-111111111111", "completada": false, "frecuencia": "semanal", "diaLimite": 6 },
+    { "id": "D0DA7005-0000-4000-8000-000000000103", "titulo": "Sacar la basura", "area": "cocina",
+      "asignadoA": "22222222-2222-4222-8222-222222222222", "completada": false, "frecuencia": "semanal", "diaLimite": 0 },
+    { "id": "D0DA7005-0000-4000-8000-000000000104", "titulo": "Aspirar la sala", "area": "sala",
+      "asignadoA": "44444444-4444-4444-8444-444444444444", "completada": false, "frecuencia": "semanal", "diaLimite": 5 },
+    { "id": "D0DA7005-0000-4000-8000-000000000105", "titulo": "Lavar trastes", "area": "cocina",
+      "asignadoA": "33333333-3333-4333-8333-333333333333", "completada": true, "frecuencia": "diaria", "diaLimite": 0 }
+  ],
+  "gastos": [
+    { "id": "D0DA7005-0000-4000-8000-000000000201", "descripcion": "Recibo de luz", "montoTotal": 840,
+      "pagadoPor": "11111111-1111-4111-8111-111111111111", "categoria": "servicios", "haceDias": 1,
+      "divididoEntre": ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222",
+                        "33333333-3333-4333-8333-333333333333", "44444444-4444-4444-8444-444444444444"] },
+    { "id": "D0DA7005-0000-4000-8000-000000000202", "descripcion": "Internet", "montoTotal": 600,
+      "pagadoPor": "22222222-2222-4222-8222-222222222222", "categoria": "servicios", "haceDias": 3,
+      "divididoEntre": ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222",
+                        "33333333-3333-4333-8333-333333333333", "44444444-4444-4444-8444-444444444444"] },
+    { "id": "D0DA7005-0000-4000-8000-000000000203", "descripcion": "Súper semanal", "montoTotal": 1240,
+      "pagadoPor": "33333333-3333-4333-8333-333333333333", "categoria": "supermercado", "haceDias": 5,
+      "divididoEntre": ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222",
+                        "33333333-3333-4333-8333-333333333333", "44444444-4444-4444-8444-444444444444"] },
+    { "id": "D0DA7005-0000-4000-8000-000000000204", "descripcion": "Tanque de gas", "montoTotal": 480,
+      "pagadoPor": "44444444-4444-4444-8444-444444444444", "categoria": "servicios", "haceDias": 8,
+      "divididoEntre": ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222",
+                        "33333333-3333-4333-8333-333333333333", "44444444-4444-4444-8444-444444444444"] }
+  ],
+  "articulos": [
+    { "id": "D0DA7005-0000-4000-8000-000000000301", "nombre": "Huevo (30 pzas)", "fueComprado": false,
+      "agregadoPor": "22222222-2222-4222-8222-222222222222", "haceMinutos": 1560 },
+    { "id": "D0DA7005-0000-4000-8000-000000000302", "nombre": "Papel de baño", "fueComprado": false,
+      "agregadoPor": "44444444-4444-4444-8444-444444444444", "haceMinutos": 1200 },
+    { "id": "D0DA7005-0000-4000-8000-000000000303", "nombre": "Leche deslactosada", "fueComprado": false,
+      "agregadoPor": "11111111-1111-4111-8111-111111111111", "haceMinutos": 480 },
+    { "id": "D0DA7005-0000-4000-8000-000000000304", "nombre": "Jabón para trastes", "fueComprado": false,
+      "agregadoPor": "33333333-3333-4333-8333-333333333333", "haceMinutos": 180 },
+    { "id": "D0DA7005-0000-4000-8000-000000000305", "nombre": "Tortillas", "fueComprado": true,
+      "agregadoPor": "22222222-2222-4222-8222-222222222222", "haceMinutos": 60 }
+  ],
+  "modoCompras": {
+    "activadoPor": "33333333-3333-4333-8333-333333333333", "lugar": "Walmart Universidad", "haceMinutos": 10
+  },
+  "actividades": [
+    { "id": "D0DA7005-0000-4000-8000-000000000501", "tipo": "modoCompras",
+      "usuarioID": "33333333-3333-4333-8333-333333333333", "texto": "activó Modo Compras",
+      "detalle": "Walmart Universidad", "haceMinutos": 10 },
+    { "id": "D0DA7005-0000-4000-8000-000000000502", "tipo": "gasto",
+      "usuarioID": "22222222-2222-4222-8222-222222222222", "texto": "registró Internet · $600",
+      "gastoID": "D0DA7005-0000-4000-8000-000000000202", "haceMinutos": 120 },
+    { "id": "D0DA7005-0000-4000-8000-000000000503", "tipo": "tareaCompletada",
+      "usuarioID": "33333333-3333-4333-8333-333333333333", "texto": "completó Lavar trastes",
+      "detalle": "Cocina", "haceMinutos": 300 },
+    { "id": "D0DA7005-0000-4000-8000-000000000504", "tipo": "gasto",
+      "usuarioID": "11111111-1111-4111-8111-111111111111", "texto": "registró Recibo de luz · $840",
+      "gastoID": "D0DA7005-0000-4000-8000-000000000201", "haceMinutos": 1440 }
+  ],
+  "eventos": [
+    { "id": "D0DA7005-0000-4000-8000-000000000401", "titulo": "Junta de roomies", "tipo": "evento",
+      "creadoPor": "11111111-1111-4111-8111-111111111111", "dia": 3, "hora": 20 },
+    { "id": "D0DA7005-0000-4000-8000-000000000402", "titulo": "Visita de los papás de Sara", "tipo": "visita",
+      "creadoPor": "22222222-2222-4222-8222-222222222222", "dia": 5, "hora": 14 },
+    { "id": "D0DA7005-0000-4000-8000-000000000403", "titulo": "Viene el plomero", "tipo": "servicio",
+      "creadoPor": "44444444-4444-4444-8444-444444444444", "dia": 8, "hora": 10 }
+  ]
+}

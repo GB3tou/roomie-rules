@@ -1,17 +1,19 @@
 import SwiftUI
 
-/// Tarjeta "Balance de cada quien": una fila por roomie con cuánto le deben o cuánto debe,
-/// según los balances que calcula el store.
+/// Tarjeta "Balance de cada quien": una fila por roomie con cuánto le deben o cuánto debe.
 struct GastosBalancesCard: View {
     @EnvironmentObject private var store: HogarStore
 
+    /// Ya calculados por `GastosViewModel`, en el orden del depa.
+    let balances: [BalanceDeRoomie]
+
     var body: some View {
         VStack(spacing: 0) {
-            ForEach(store.usuarios) { usuario in
-                if usuario.id != primerID {
+            ForEach(balances) { item in
+                if item.id != balances.first?.id {
                     Divider()
                 }
-                fila(usuario)
+                fila(item.usuario, balance: item.balance)
             }
         }
         .padding(.horizontal, 16)
@@ -19,15 +21,9 @@ struct GastosBalancesCard: View {
         .tarjeta(relleno: 0)
     }
 
-    /// ID del primer roomie: antes de él no va separador.
-    private var primerID: UUID? {
-        store.usuarios.first?.id
-    }
-
     /// Avatar, nombre y, a la derecha, el balance con su etiqueta.
-    private func fila(_ usuario: Usuario) -> some View {
-        let balance = store.balance(de: usuario.id)
-        return HStack(alignment: .center, spacing: 12) {
+    private func fila(_ usuario: Usuario, balance: Double) -> some View {
+        HStack(alignment: .center, spacing: 12) {
             AvatarView(usuario: usuario, tamano: 36)
             Text(store.nombreOTu(usuario.id))
                 .font(Tipografia.cuerpoFuerte)
@@ -85,9 +81,9 @@ struct GastosBalancesCard: View {
 }
 
 #Preview {
-    PantallaDesplazable {
-        GastosBalancesCard()
+    let store = HogarStore.deEjemplo()
+    return PantallaDesplazable {
+        GastosBalancesCard(balances: GastosViewModel(store: store).balances)
     }
-    .environmentObject(HogarStore.deEjemplo())
-    .environmentObject(Navegacion())
+    .environmentObject(store)
 }

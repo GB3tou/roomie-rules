@@ -9,7 +9,7 @@ Uso (desde cualquier carpeta):
 
 Qué hace:
   * Todos los *.swift bajo RoomieRules/       -> fase Sources del target RoomieRules (app).
-  * Cada carpeta *.xcassets bajo RoomieRules/ -> una referencia en la fase Resources.
+  * Cada carpeta *.xcassets y cada *.json bajo RoomieRules/ -> una referencia en la fase Resources.
   * Todos los *.swift bajo RoomieRulesTests/  -> fase Sources del target RoomieRulesTests.
   * Escribe RoomieRules.xcodeproj/project.pbxproj (formato OpenStep clásico, objectVersion 56,
     sin carpetas sincronizadas, para que abra en Xcode 15 o posterior) y el esquema compartido
@@ -110,6 +110,8 @@ def descubrir(carpeta, aceptar_assets):
             elif os.path.isfile(ruta_abs):
                 if nombre.endswith(".swift"):
                     swift.append(ruta_rel)
+                elif nombre.endswith(".json") and aceptar_assets:
+                    assets.append(ruta_rel)
                 else:
                     ignorados.append(ruta_rel)
 
@@ -417,7 +419,7 @@ def generar_contenido(app_swift, app_assets, pruebas_swift):
         agregar_archivo(ruta, "sourcecode.swift")
         agregar_build_file(ruta, "Sources", fuentes_por_target[NOMBRE_APP])
     for ruta in app_assets:
-        agregar_archivo(ruta, "folder.assetcatalog")
+        agregar_archivo(ruta, "folder.assetcatalog" if ruta.endswith(".xcassets") else "text.json")
         agregar_build_file(ruta, "Resources", recursos_app)
     for ruta in pruebas_swift:
         agregar_archivo(ruta, "sourcecode.swift")

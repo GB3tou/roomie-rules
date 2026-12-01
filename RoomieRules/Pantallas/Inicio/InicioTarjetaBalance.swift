@@ -1,9 +1,18 @@
 import SwiftUI
 
 /// Tarjeta verde con el balance general del usuario actual y sus cifras del mes.
+/// Los textos ya vienen armados por `InicioViewModel`.
 struct InicioTarjetaBalance: View {
-    @EnvironmentObject private var store: HogarStore
     @EnvironmentObject private var navegacion: Navegacion
+
+    /// "Te deben $50", "Debes $50" o "Estás al corriente".
+    let titular: String
+    /// Con quién está la deuda. Ej. "Sara te debe $50".
+    let detalle: String
+    /// Lo que pagó el usuario actual este mes.
+    let pagado: Double
+    /// Lo que le toca al usuario actual de los gastos de este mes.
+    let miParte: Double
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -31,44 +40,10 @@ struct InicioTarjetaBalance: View {
         )
     }
 
-    private var titular: String {
-        let balance = store.miBalance
-        if balance > 0.005 {
-            return "Te deben \(Formato.dinero(balance))"
-        }
-        if balance < -0.005 {
-            return "Debes \(Formato.dinero(abs(balance)))"
-        }
-        return "Estás al corriente"
-    }
-
-    private func frase(de transferencia: Transferencia) -> String {
-        let monto = Formato.dinero(transferencia.monto)
-        if store.esUsuarioActual(transferencia.para) {
-            return "\(store.nombre(de: transferencia.de)) te debe \(monto)"
-        }
-        return "Le debes \(monto) a \(store.nombre(de: transferencia.para))"
-    }
-
-    private var detalle: String {
-        let lista = store.misTransferencias
-        guard let primera = lista.first else {
-            return "No le debes a nadie y nadie te debe."
-        }
-        let inicio = frase(de: primera)
-        if lista.count == 1 {
-            return inicio
-        }
-        if lista.count == 2 {
-            return "\(inicio) y \(frase(de: lista[1]))"
-        }
-        return "\(inicio) y \(lista.count - 1) más"
-    }
-
     private var recuadros: some View {
         HStack(spacing: 12) {
-            recuadro(etiqueta: "Pagaste este mes", monto: store.pagadoPorMiEsteMes)
-            recuadro(etiqueta: "Tu parte", monto: store.miParteEsteMes)
+            recuadro(etiqueta: "Pagaste este mes", monto: pagado)
+            recuadro(etiqueta: "Tu parte", monto: miParte)
         }
     }
 
@@ -105,9 +80,8 @@ struct InicioTarjetaBalance: View {
 }
 
 #Preview {
-    InicioTarjetaBalance()
+    InicioTarjetaBalance(titular: "Te deben $50", detalle: "Sara te debe $50", pagado: 840, miParte: 790)
         .padding(Tema.margen)
         .background(Tema.fondo)
-        .environmentObject(HogarStore.deEjemplo())
         .environmentObject(Navegacion())
 }

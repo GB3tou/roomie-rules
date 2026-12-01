@@ -3,16 +3,15 @@ import SwiftUI
 /// Lista del súper colaborativa: campo para agregar, tarjeta con los artículos
 /// y botón para quitar los ya comprados.
 struct HogarListaSuperView: View {
-    @EnvironmentObject private var store: HogarStore
+    @ObservedObject var viewModel: HogarViewModel
     @EnvironmentObject private var navegacion: Navegacion
 
-    @State private var nuevoArticulo = ""
     @FocusState private var campoEnfocado: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             TituloSeccion("Lista del súper") {
-                Text("\(store.articulosPorComprar) por comprar")
+                Text(viewModel.textoPorComprar)
                     .font(Tipografia.secundario)
                     .foregroundStyle(Tema.tintaSecundaria)
             }
@@ -34,19 +33,19 @@ struct HogarListaSuperView: View {
 
     private var filaParaAgregar: some View {
         HStack(spacing: 12) {
-            TextField("Agregar artículo...", text: $nuevoArticulo)
+            TextField("Agregar artículo...", text: $viewModel.nuevoArticulo)
                 .font(Tipografia.cuerpo)
                 .focused($campoEnfocado)
                 .submitLabel(.done)
                 .onSubmit {
-                    agregar()
+                    viewModel.agregarArticulo()
                 }
                 .padding(14)
                 .frame(minHeight: 52)
                 .background(campoFondo)
                 .overlay(campoBorde)
             Button {
-                agregar()
+                viewModel.agregarArticulo()
             } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 22, weight: .semibold))
@@ -72,16 +71,11 @@ struct HogarListaSuperView: View {
             .strokeBorder(Tema.borde, lineWidth: 1)
     }
 
-    private func agregar() {
-        store.agregarArticulo(nuevoArticulo)
-        nuevoArticulo = ""
-    }
-
     // MARK: - Artículos
 
     @ViewBuilder
     private var tarjetaDeArticulos: some View {
-        let articulos = store.articulosOrdenados
+        let articulos = viewModel.articulos
         if articulos.isEmpty {
             EstadoVacio(simbolo: "cart",
                         titulo: "La lista está vacía",
@@ -103,12 +97,12 @@ struct HogarListaSuperView: View {
 
     @ViewBuilder
     private var botonQuitarComprados: some View {
-        if store.articulos.contains(where: { $0.fueComprado }) {
+        if viewModel.hayComprados {
             HStack {
                 Spacer()
                 Button("Quitar comprados") {
                     withAnimation {
-                        store.limpiarComprados()
+                        viewModel.limpiarComprados()
                     }
                 }
                 .font(Tipografia.secundario)
@@ -131,11 +125,12 @@ struct HogarListaSuperView: View {
 }
 
 #Preview {
-    ScrollView {
-        HogarListaSuperView()
+    let store = HogarStore.deEjemplo()
+    return ScrollView {
+        HogarListaSuperView(viewModel: HogarViewModel(store: store))
             .padding(Tema.margen)
     }
     .background(Tema.fondo)
-    .environmentObject(HogarStore.deEjemplo())
+    .environmentObject(store)
     .environmentObject(Navegacion())
 }

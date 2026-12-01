@@ -13,9 +13,9 @@ extension HogarStore {
     }
 
     /// Borra todo lo que se haya hecho y vuelve a cargar los datos de ejemplo,
-    /// con fechas relativas al día de hoy.
-    func restablecerDatosDeEjemplo() {
-        let ejemplo = DatosDeEjemplo.estado(hoy: ahora)
+    /// con fechas relativas al día de hoy. Si el JSON no se puede leer, no cambia nada.
+    func restablecerDatosDeEjemplo() throws {
+        let ejemplo = try DatosDeEjemplo.estado(hoy: ahora)
         modificarEstado { borrador in
             borrador = ejemplo
         }

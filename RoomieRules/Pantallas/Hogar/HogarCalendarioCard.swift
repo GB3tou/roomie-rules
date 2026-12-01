@@ -19,12 +19,20 @@ struct HogarCalendarioCard: View {
                 filaDeDias
                 Divider()
                 listaDeEventos
-                Button {
-                    mostrandoNuevoEvento = true
-                } label: {
-                    Label("Agregar visita o evento", systemImage: "plus")
+                HStack(spacing: 8) {
+                    Button {
+                        mostrandoNuevoEvento = true
+                    } label: {
+                        Label("Agregar", systemImage: "plus")
+                    }
+                    .buttonStyle(EstiloBotonContorno())
+                    NavigationLink {
+                        ProximosEventosView()
+                    } label: {
+                        Label("Próximos", systemImage: "calendar")
+                    }
+                    .buttonStyle(EstiloBotonContorno())
                 }
-                .buttonStyle(EstiloBotonContorno())
             }
             .tarjeta()
         }
@@ -137,11 +145,13 @@ struct HogarCalendarioCard: View {
 }
 
 #Preview {
-    ScrollView {
-        HogarCalendarioCard()
-            .padding(Tema.margen)
+    NavigationStack {
+        ScrollView {
+            HogarCalendarioCard()
+                .padding(Tema.margen)
+        }
+        .background(Tema.fondo)
     }
-    .background(Tema.fondo)
     .environmentObject(HogarStore.deEjemplo())
     .environmentObject(Navegacion())
 }

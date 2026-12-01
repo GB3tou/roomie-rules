@@ -1,19 +1,23 @@
 import SwiftUI
 
 /// Pantalla Tareas: avance de la semana, responsables por área, palomear y mandar un Toque.
+/// Tocar el título de una tarea abre su detalle.
 struct TareasView: View {
-    @EnvironmentObject private var store: HogarStore
-    /// Mensaje breve tipo toast ("Toque enviado a Sara").
-    @State private var aviso: String?
+    @StateObject private var viewModel: TareasViewModel
+
+    init(store: HogarStore) {
+        _viewModel = StateObject(wrappedValue: TareasViewModel(store: store))
+    }
 
     var body: some View {
         PantallaDesplazable {
-            EncabezadoPantalla(subtitulo: Formato.rangoSemana(inicio: store.inicioSemana), titulo: "Tareas")
-            TareasProgresoCard()
+            EncabezadoPantalla(subtitulo: viewModel.subtitulo, titulo: "Tareas")
+            TareasProgresoCard(textoAvance: viewModel.textoAvance, proporcion: viewModel.proporcion)
             seccionLista
             notaAlPie
         }
-        .aviso($aviso)
+        .sinBarraDeNavegacion()
+        .aviso($viewModel.aviso)
     }
 
     // MARK: - Partes
@@ -31,13 +35,14 @@ struct TareasView: View {
 
     @ViewBuilder
     private var lista: some View {
-        if store.tareas.isEmpty {
+        let tareas = viewModel.tareas
+        if tareas.isEmpty {
             EstadoVacio(simbolo: "checklist", titulo: "Sin tareas",
                         mensaje: "Todavía no hay tareas asignadas esta semana.")
                 .tarjeta()
         } else {
-            ForEach(store.tareasOrdenadas) { tarea in
-                TareasFila(tarea: tarea, alDarToque: darToque)
+            ForEach(tareas) { tarea in
+                TareasFila(tarea: tarea, alDarToque: viewModel.darToque)
             }
         }
     }
@@ -48,19 +53,13 @@ struct TareasView: View {
             .foregroundStyle(Tema.tintaSecundaria)
             .fixedSize(horizontal: false, vertical: true)
     }
-
-    // MARK: - Acciones
-
-    /// Manda el Toque al store y, si se envió, muestra el aviso.
-    private func darToque(_ tarea: Tarea) {
-        if store.darToque(tarea) != nil {
-            aviso = "Toque enviado a \(store.nombre(de: tarea.asignadoA)) 🔔"
-        }
-    }
 }
 
 #Preview {
-    TareasView()
-        .environmentObject(HogarStore.deEjemplo())
-        .environmentObject(Navegacion())
+    let store = HogarStore.deEjemplo()
+    return NavigationStack {
+        TareasView(store: store)
+    }
+    .environmentObject(store)
+    .environmentObject(Navegacion())
 }

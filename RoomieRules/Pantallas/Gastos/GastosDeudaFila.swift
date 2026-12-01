@@ -7,7 +7,7 @@ struct GastosDeudaFila: View {
 
     /// Deuda simplificada que se muestra.
     let transferencia: Transferencia
-    /// Se llama después de registrar el pago.
+    /// Se llama cuando se confirma el pago; quien usa la fila lo registra.
     let alSaldar: () -> Void
 
     /// `true` mientras se muestra la pregunta "¿… ya pagó …?".
@@ -15,7 +15,7 @@ struct GastosDeudaFila: View {
 
     /// - Parameters:
     ///   - transferencia: deuda que se muestra.
-    ///   - alSaldar: se llama después de registrar el pago.
+    ///   - alSaldar: se llama cuando se confirma el pago.
     init(transferencia: Transferencia, alSaldar: @escaping () -> Void) {
         self.transferencia = transferencia
         self.alSaldar = alSaldar
@@ -42,10 +42,7 @@ struct GastosDeudaFila: View {
         }
         .tarjeta()
         .confirmationDialog(tituloConfirmacion, isPresented: $confirmando, titleVisibility: .visible) {
-            Button("Sí, ya se pagó") {
-                store.liquidar(transferencia)
-                alSaldar()
-            }
+            Button("Sí, ya se pagó", action: alSaldar)
             Button("Cancelar", role: .cancel) {}
         }
     }

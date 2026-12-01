@@ -39,8 +39,15 @@ struct TareasFila: View {
     var body: some View {
         HStack(spacing: 14) {
             casilla
-            textos
-            Spacer(minLength: 8)
+            // Solo el texto abre el detalle: la casilla y el botón Toque siguen siendo botones aparte.
+            NavigationLink {
+                TareaDetalleView(tareaID: tarea.id)
+            } label: {
+                textos
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
             if mostrarToque {
                 TareasBotonToque(tarea: tarea, alDarToque: alDarToque)
             }
@@ -98,12 +105,14 @@ struct TareasFila: View {
 
 #Preview {
     let store = HogarStore.deEjemplo()
-    return VStack(spacing: 12) {
-        ForEach(store.tareasOrdenadas) { tarea in
-            TareasFila(tarea: tarea, alDarToque: { _ in })
+    return NavigationStack {
+        VStack(spacing: 12) {
+            ForEach(store.tareasOrdenadas) { tarea in
+                TareasFila(tarea: tarea, alDarToque: { _ in })
+            }
         }
+        .padding(Tema.margen)
+        .background(Tema.fondo)
     }
-    .padding(Tema.margen)
-    .background(Tema.fondo)
     .environmentObject(store)
 }

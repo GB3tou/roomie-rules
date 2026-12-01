@@ -29,39 +29,51 @@ final class HogarStore: ObservableObject {
     // MARK: - Creación
 
     /// Crea el store de la app. Si hay un estado guardado con el formato actual, lo usa;
-    /// si no (primera vez, archivo dañado o de otra versión), arranca con los datos de ejemplo.
+    /// si no (primera vez, datos dañados o de otra versión), arranca con los datos de ejemplo
+    /// del JSON local.
     ///
     /// - Parameters:
-    ///   - almacen: dónde se guarda el estado. Por defecto, el archivo JSON de la app.
+    ///   - almacen: dónde se guarda el estado. Por defecto, `UserDefaults`.
     ///   - notificador: cómo se mandan los avisos. Por defecto, notificaciones locales.
     ///   - reloj: de dónde sale la hora actual. Por defecto, el reloj del teléfono.
-    init(almacen: AlmacenDeEstado = AlmacenEnArchivo(),
-         notificador: Notificador = NotificadorLocal.compartido,
-         reloj: @escaping () -> Date = { Date() }) {
-        self.almacen = almacen
-        self.notificador = notificador
-        self.reloj = reloj
-
+    /// - Throws: `ErrorDeDatosDeEjemplo` si hacían falta los datos de ejemplo y no se pudieron leer.
+    convenience init(almacen: AlmacenDeEstado = AlmacenEnUserDefaults(),
+                     notificador: Notificador = NotificadorLocal.compartido,
+                     reloj: @escaping () -> Date = { Date() }) throws {
         let estadoInicial: EstadoHogar
         if let guardado = almacen.cargar(), guardado.version == EstadoHogar.versionActual {
             estadoInicial = guardado
         } else {
-            estadoInicial = DatosDeEjemplo.estado(hoy: reloj())
+            estadoInicial = try DatosDeEjemplo.estado(hoy: reloj())
         }
+        self.init(estado: estadoInicial, almacen: almacen, notificador: notificador, reloj: reloj)
+    }
+
+    /// Crea el store con un estado ya decidido y lo guarda.
+    init(estado estadoInicial: EstadoHogar, almacen: AlmacenDeEstado, notificador: Notificador,
+         reloj: @escaping () -> Date) {
+        self.almacen = almacen
+        self.notificador = notificador
+        self.reloj = reloj
         // Se llena directamente el almacenamiento de `@Published`: es el valor inicial, no un cambio.
         _estado = Published(wrappedValue: estadoInicial)
 
         // El `didSet` de `estado` no corre dentro de `init`, así que el primer guardado se pide a mano
-        // (para que los datos de ejemplo queden en disco desde el primer arranque).
+        // (para que los datos de ejemplo queden guardados desde el primer arranque).
         almacen.guardar(estadoInicial)
         // Si la app se abre en otra semana o en otro día, las tareas se ponen al corriente.
         actualizarRotacionSiHaceFalta()
     }
 
-    /// Store con los datos de ejemplo, sin disco ni notificaciones y con el reloj detenido en `hoy`.
-    /// Es el que usan las vistas previas (`#Preview`) y las pruebas.
+    /// Store con los datos de ejemplo, sin guardar nada ni mandar notificaciones y con el reloj
+    /// detenido en `hoy`. Es el que usan las vistas previas (`#Preview`).
+    /// Si el JSON no se pudiera leer, arranca con un depa vacío en vez de tronar.
     static func deEjemplo(hoy: Date = Date()) -> HogarStore {
-        HogarStore(almacen: AlmacenEnMemoria(), notificador: NotificadorDePrueba(), reloj: { hoy })
+        let estado = (try? DatosDeEjemplo.estado(hoy: hoy))
+            ?? EstadoHogar(nombreHogar: "Depa", usuarios: [], usuarioActualID: UUID(),
+                           inicioSemanaRotacion: hoy, ultimaRevisionDiaria: hoy)
+        return HogarStore(estado: estado, almacen: AlmacenEnMemoria(), notificador: NotificadorDePrueba(),
+                          reloj: { hoy })
     }
 
     /// Fecha y hora actuales según el reloj del store. Las pantallas la usan como "hoy"

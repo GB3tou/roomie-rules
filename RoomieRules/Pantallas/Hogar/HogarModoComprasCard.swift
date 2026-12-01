@@ -3,18 +3,12 @@ import SwiftUI
 /// Bloque de Modo Compras: invita a activarlo, muestra que yo estoy de compras
 /// o avisa que otro roomie está en el súper.
 struct HogarModoComprasCard: View {
-    @EnvironmentObject private var store: HogarStore
-
-    /// Cierre para mostrar un aviso breve en la pantalla.
-    let mostrarAviso: (String) -> Void
-
-    @State private var pidiendoLugar = false
-    @State private var lugar = ""
+    @ObservedObject var viewModel: HogarViewModel
 
     var body: some View {
         VStack(spacing: 12) {
-            if let modo = store.modoCompras {
-                if store.estoyDeCompras {
+            if let modo = viewModel.modoCompras {
+                if viewModel.estoyDeCompras {
                     tarjetaActiva(modo)
                 } else {
                     avisoDeOtro(modo)
@@ -24,10 +18,10 @@ struct HogarModoComprasCard: View {
                 tarjetaInvitacion
             }
         }
-        .alert("¿A qué súper vas?", isPresented: $pidiendoLugar) {
-            TextField("Ej. Walmart Universidad", text: $lugar)
+        .alert("¿A qué súper vas?", isPresented: $viewModel.pidiendoLugar) {
+            TextField("Ej. Walmart Universidad", text: $viewModel.lugar)
             Button("Activar") {
-                activar()
+                viewModel.activarModoCompras()
             }
             Button("Cancelar", role: .cancel) { }
         } message: {
@@ -51,17 +45,11 @@ struct HogarModoComprasCard: View {
                 }
             }
             Button("Activar Modo Compras") {
-                pidiendoLugar = true
+                viewModel.pidiendoLugar = true
             }
             .buttonStyle(EstiloBotonOscuro())
         }
         .tarjeta()
-    }
-
-    private func activar() {
-        store.activarModoCompras(lugar: lugar)
-        lugar = ""
-        mostrarAviso("Modo Compras activado. Ya avisamos a tus roomies 🛒")
     }
 
     // MARK: - Yo estoy de compras
@@ -74,44 +62,34 @@ struct HogarModoComprasCard: View {
                     Text("Modo Compras activo")
                         .font(Tipografia.tituloTarjeta)
                         .foregroundStyle(Tema.tinta)
-                    Text(textoActivo(modo))
+                    Text(viewModel.textoActivo(modo))
                         .font(Tipografia.cuerpo)
                         .foregroundStyle(Tema.tintaSecundaria)
-                    Text(textoDesde(modo))
+                    Text(viewModel.textoDesde(modo))
                         .font(Tipografia.secundario)
                         .foregroundStyle(Tema.tintaSecundaria)
                 }
             }
             Button("Terminar compras") {
-                store.terminarModoCompras()
+                viewModel.terminarModoCompras()
             }
             .buttonStyle(EstiloBotonOscuro())
         }
         .tarjeta()
     }
 
-    private func textoActivo(_ modo: ModoCompras) -> String {
-        let donde = modo.lugar.isEmpty ? "fuiste al súper" : "estás en \(modo.lugar)"
-        return "Tus roomies ya saben que \(donde). Palomea lo que vayas echando al carrito."
-    }
-
-    private func textoDesde(_ modo: ModoCompras) -> String {
-        "Desde \(Formato.tiempoRelativo(modo.inicio, ahora: store.ahora))"
-    }
-
     // MARK: - Otro roomie de compras
 
-    @ViewBuilder
     private func avisoDeOtro(_ modo: ModoCompras) -> some View {
         HStack(spacing: 12) {
-            if let roomie = store.usuario(modo.activadoPor) {
+            if let roomie = viewModel.quienCompra(modo) {
                 AvatarView(usuario: roomie, tamano: 40)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(store.nombre(de: modo.activadoPor)) está en el súper")
+                Text(viewModel.tituloDeOtro(modo))
                     .font(Tipografia.cuerpoFuerte)
                     .foregroundStyle(Tema.tinta)
-                Text(detalleDeOtro(modo))
+                Text(viewModel.detalleDeOtro(modo))
                     .font(Tipografia.secundario)
                     .foregroundStyle(Tema.tintaSecundaria)
             }
@@ -124,22 +102,12 @@ struct HogarModoComprasCard: View {
                 .fill(Tema.amarilloSuave)
         )
     }
-
-    private func detalleDeOtro(_ modo: ModoCompras) -> String {
-        let tiempo = Formato.tiempoRelativo(modo.inicio, ahora: store.ahora)
-        if modo.lugar.isEmpty {
-            return "\(tiempo) · Agrega lo que te falte"
-        }
-        return "\(modo.lugar) · \(tiempo) · Agrega lo que te falte"
-    }
 }
 
 #Preview {
     ScrollView {
-        HogarModoComprasCard(mostrarAviso: { _ in })
+        HogarModoComprasCard(viewModel: HogarViewModel(store: HogarStore.deEjemplo()))
             .padding(Tema.margen)
     }
     .background(Tema.fondo)
-    .environmentObject(HogarStore.deEjemplo())
-    .environmentObject(Navegacion())
 }

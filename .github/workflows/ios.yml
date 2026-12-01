@@ -76,23 +76,49 @@ jobs:
       - name: Compilar y correr pruebas
         run: |
           set -o pipefail
-          if [ -n "${SIM_UDID:-}" ]; then
-            echo "Usando simulador: ${SIM_NOMBRE} (${SIM_UDID})"
-            xcodebuild test \
-              -project RoomieRules.xcodeproj \
-              -scheme RoomieRules \
-              -destination "platform=iOS Simulator,id=${SIM_UDID}" \
-              -resultBundlePath "${RUNNER_TEMP}/RoomieRules.xcresult" \
-              2>&1 | tee xcodebuild.log
-          else
-            echo "::warning::No se encontró ningún simulador de iPhone disponible; solo se compila la app (las pruebas NO se ejecutaron)."
-            xcodebuild build \
-              -project RoomieRules.xcodeproj \
-              -scheme RoomieRules \
-              -destination 'generic/platform=iOS Simulator' \
-              CODE_SIGNING_ALLOWED=NO \
-              2>&1 | tee xcodebuild.log
+          if [ -z "${SIM_UDID:-}" ]; then
+            # Sin simulador no hay pruebas: mejor fallar que dar un verde que no comprobó nada.
+            echo "::error::No se encontró ningún simulador de iPhone disponible; las pruebas no se pueden correr."
+            exit 1
           fi
+          echo "Usando simulador: ${SIM_NOMBRE} (${SIM_UDID})"
+          xcodebuild test \
+            -project RoomieRules.xcodeproj \
+            -scheme RoomieRules \
+            -destination "platform=iOS Simulator,id=${SIM_UDID}" \
+            -derivedDataPath "${RUNNER_TEMP}/derivados" \
+            -resultBundlePath "${RUNNER_TEMP}/RoomieRules.xcresult" \
+            2>&1 | tee xcodebuild.log
+
+      - name: Abrir la app en el simulador y revisar que no se cierre sola
+        run: |
+          APP="${RUNNER_TEMP}/derivados/Build/Products/Debug-iphonesimulator/RoomieRules.app"
+          ID_APP="mx.equipo4.RoomieRules"
+          xcrun simctl boot "$SIM_UDID" 2>/dev/null || true
+          xcrun simctl bootstatus "$SIM_UDID" -b
+          xcrun simctl terminate "$SIM_UDID" "$ID_APP" 2>/dev/null || true
+          # Empieza desde cero, como la primera vez que alguien instala la app.
+          xcrun simctl uninstall "$SIM_UDID" "$ID_APP" 2>/dev/null || true
+          xcrun simctl install "$SIM_UDID" "$APP"
+          xcrun simctl launch "$SIM_UDID" "$ID_APP"
+          sleep 15
+          mkdir -p capturas
+          xcrun simctl io "$SIM_UDID" screenshot capturas/inicio.png
+          if ! pgrep -f "RoomieRules.app/RoomieRules" > /dev/null; then
+            echo "::error::La app se cerró sola (crash) en los primeros 15 segundos."
+            ls -t ~/Library/Logs/DiagnosticReports/RoomieRules* 2>/dev/null | head -1 | xargs -r head -c 6000
+            exit 1
+          fi
+          echo "La app sigue abierta después de 15 segundos. Captura en el artefacto 'capturas'."
+
+      - name: Subir captura de pantalla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas
+          path: capturas/
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Resumir errores
         if: failure()
