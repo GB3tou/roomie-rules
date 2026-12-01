@@ -3,7 +3,8 @@ import Foundation
 /// Guarda el estado como JSON en `Application Support/RoomieRules/estado.json`.
 ///
 /// Nunca truena: si algo falla al leer o escribir, lo anota en la consola y sigue. Lo peor que
-/// puede pasar es que la app vuelva a arrancar con los datos de ejemplo.
+/// puede pasar es que la app vuelva a arrancar con los datos de ejemplo; en ese caso el archivo
+/// que no se pudo leer queda en `estado.json.respaldo`.
 struct AlmacenEnArchivo: AlmacenDeEstado {
     /// Archivo JSON donde se guarda el estado.
     let archivo: URL
@@ -29,8 +30,16 @@ struct AlmacenEnArchivo: AlmacenDeEstado {
             .appendingPathComponent("estado.json", isDirectory: false)
     }
 
+    /// Copia del último archivo que no se pudo leer: `estado.json.respaldo`.
+    var respaldo: URL {
+        archivo.appendingPathExtension("respaldo")
+    }
+
     /// Lee el estado guardado. Devuelve `nil` si el archivo no existe, no se pudo leer
     /// o su contenido ya no corresponde al modelo actual.
+    ///
+    /// Si existe pero no se puede leer, se mueve a `respaldo` antes de regresar `nil`:
+    /// la app va a guardar los datos de ejemplo encima y así no se pierden los del usuario.
     func cargar() -> EstadoHogar? {
         guard FileManager.default.fileExists(atPath: archivo.path) else { return nil }
         do {
@@ -38,6 +47,13 @@ struct AlmacenEnArchivo: AlmacenDeEstado {
             return try JSONDecoder().decode(EstadoHogar.self, from: datos)
         } catch {
             print("AlmacenEnArchivo: no se pudo leer el estado guardado: \(error)")
+            // shortcut: solo se conserva el respaldo más reciente; con migraciones de verdad (versión 2) ya no haría falta.
+            try? FileManager.default.removeItem(at: respaldo)
+            do {
+                try FileManager.default.moveItem(at: archivo, to: respaldo)
+            } catch {
+                print("AlmacenEnArchivo: no se pudo respaldar el estado ilegible: \(error)")
+            }
             return nil
         }
     }

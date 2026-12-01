@@ -102,8 +102,9 @@ extension HogarStore {
     }
 
     /// Termina el Modo Compras. Solo lo puede terminar quien lo activó.
+    /// Funciona aunque ya haya caducado: la pantalla pudo quedarse mostrándolo como activo.
     func terminarModoCompras() {
-        guard estoyDeCompras else { return }
+        guard estado.modoCompras?.activadoPor == usuarioActual.id else { return }
         modificarEstado { borrador in
             borrador.modoCompras = nil
         }

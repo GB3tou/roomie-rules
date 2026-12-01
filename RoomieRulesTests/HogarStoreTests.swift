@@ -496,6 +496,19 @@ final class HogarStoreTests: XCTestCase {
         XCTAssertFalse(storeTarde.estoyDeCompras)
     }
 
+    func testSePuedeTerminarUnModoComprasQueYaCaduco() {
+        var momento = hoy
+        let store = HogarStore(almacen: AlmacenEnMemoria(), notificador: NotificadorDePrueba(),
+                               reloj: { momento })
+        store.activarModoCompras(lugar: "")
+
+        // La pantalla se quedó abierta 3 horas mostrando "Modo Compras activo".
+        momento = momento.addingTimeInterval(3 * 60 * 60)
+        store.terminarModoCompras()
+
+        XCTAssertNil(store.estado.modoCompras)
+    }
+
     // MARK: - 10. Eventos
 
     func testAgregarEventoConTituloVacioNoHaceNada() {
@@ -652,5 +665,23 @@ final class HogarStoreTests: XCTestCase {
 
         XCTAssertEqual(store.nombreHogar, "Depa Mixcoac")
         XCTAssertEqual(store.estado.version, EstadoHogar.versionActual)
+    }
+
+    func testUnArchivoIlegibleSeRespaldaAntesDeSobrescribirlo() throws {
+        let carpeta = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: carpeta) }
+        let almacen = AlmacenEnArchivo(archivo: carpeta.appendingPathComponent("estado.json"))
+        let datosDelUsuario = Data("{\"formato\": \"de otra versión\"}".utf8)
+        try datosDelUsuario.write(to: almacen.archivo)
+
+        let momento = hoy
+        let store = HogarStore(almacen: almacen, notificador: NotificadorDePrueba(), reloj: { momento })
+
+        // Arranca con los datos de ejemplo, pero lo que había quedó intacto en el respaldo.
+        XCTAssertEqual(store.nombreHogar, "Depa Mixcoac")
+        XCTAssertEqual(try Data(contentsOf: almacen.respaldo), datosDelUsuario)
+        XCTAssertNotNil(almacen.cargar())
     }
 }
